@@ -116,20 +116,66 @@ class ServicioCitasImplTest {
 	@Test
 	@DisplayName("El horario de los servicios pesados solo permite iniciar entre las 08:00 y las 12:00")
 	void agendarServicioPesadoEnLaTarde() {
+        // Arrange
+        Long idMecanico = 3L;
+        Mecanico zafiroMecanico = new Mecanico(idMecanico, "Luis Alonso Alvarado Rodriguez", TipoServicio.REPARACION_MOTOR);
+        when(repositorioMecanicos.findById(idMecanico)).thenReturn(Optional.of(zafiroMecanico));
+        when(proveedorFechaHora.ahora()).thenReturn(LocalDateTime.of(2026, 9, dia - 1, 8, 0));
+        when(repositorioCitas.findByMecanicoIdAndEstado(idMecanico, EstadoCita.PROGRAMADA)).thenReturn(List.of());
+        when(repositorioCitas.save(any(Cita.class))).thenAnswer(inv -> inv.getArgument(0));
 
+        // Act y Assert: a las 07:00 se rechaza
+        assertThrows(HorarioNoPermitidoException.class, () ->
+                servicioCitas.agendarCita(idMecanico, placa, TipoServicio.REPARACION_MOTOR,
+                        LocalDateTime.of(2026, 9, dia, 7, 0)));
 
+        // Act y Assert: a las 08:00 se acepta
+        Cita resultado08 = servicioCitas.agendarCita(idMecanico, placa, TipoServicio.REPARACION_MOTOR,
+                LocalDateTime.of(2026, 9, dia, 8, 0));
+        assertEquals(EstadoCita.PROGRAMADA, resultado08.getEstado());
+
+        // Act y Assert: a las 11:00 se acepta
+        Cita resultado11 = servicioCitas.agendarCita(idMecanico, placa, TipoServicio.REPARACION_MOTOR,
+                LocalDateTime.of(2026, 9, dia, 11, 0));
+        assertEquals(EstadoCita.PROGRAMADA, resultado11.getEstado());
+
+        // Act y Assert: a las 12:00 se rechaza
+        assertThrows(HorarioNoPermitidoException.class, () ->
+                servicioCitas.agendarCita(idMecanico, placa, TipoServicio.REPARACION_MOTOR,
+                        LocalDateTime.of(2026, 9, dia, 12, 0)));
 	}
 
 	@Test
 	@DisplayName("Un servicio pesado a las 08:00 se acepta y se guarda")
 	void agendarServicioPesadoEnLaManana() {
+        // Arrange
+        Long idMecanico = 3L;
+        Mecanico zafiroMecanico = new Mecanico(idMecanico, "Luis Alonso Alvarado Rodriguez", TipoServicio.REPARACION_MOTOR);
+        when(repositorioMecanicos.findById(idMecanico)).thenReturn(Optional.of(zafiroMecanico));
+        when(proveedorFechaHora.ahora()).thenReturn(LocalDateTime.of(2026, 9, dia - 1, 8, 0));
+        when(repositorioCitas.findByMecanicoIdAndEstado(idMecanico, EstadoCita.PROGRAMADA)).thenReturn(List.of());
+        when(repositorioCitas.save(any(Cita.class))).thenAnswer(inv -> inv.getArgument(0));
 
+        // Act
+        Cita resultado = servicioCitas.agendarCita(idMecanico, placa, TipoServicio.REPARACION_MOTOR,
+                LocalDateTime.of(2026, 9, dia, 8, 0));
+
+        // Assert
+        assertEquals(EstadoCita.PROGRAMADA, resultado.getEstado());
 	}
 
 	@Test
 	@DisplayName("Un servicio pesado a las 12:00 se rechaza con HorarioNoPermitidoException")
 	void agendarConFechaEnElPasado() {
+        // Arrange
+        Long idMecanico = 3L;
+        Mecanico zafiroMecanico = new Mecanico(idMecanico, "Luis Alonso Alvarado Rodriguez", TipoServicio.REPARACION_MOTOR);
+        when(repositorioMecanicos.findById(idMecanico)).thenReturn(Optional.of(zafiroMecanico));
 
+        // Act y Assert
+        assertThrows(HorarioNoPermitidoException.class, () ->
+                servicioCitas.agendarCita(idMecanico, placa, TipoServicio.REPARACION_MOTOR,
+                        LocalDateTime.of(2026, 9, dia, 12, 0)));
 	}
 
 	@Test
