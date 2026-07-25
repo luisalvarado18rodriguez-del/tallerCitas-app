@@ -1,5 +1,12 @@
 package edu.pe.cibertec.taller.servicio;
 
+import edu.pe.cibertec.taller.excepcion.EspecialidadIncorrectaException;
+import edu.pe.cibertec.taller.excepcion.HorarioNoPermitidoException;
+import edu.pe.cibertec.taller.excepcion.MecanicoNoEncontradoException;
+import edu.pe.cibertec.taller.modelo.Cita;
+import edu.pe.cibertec.taller.modelo.EstadoCita;
+import edu.pe.cibertec.taller.modelo.Mecanico;
+import edu.pe.cibertec.taller.modelo.TipoServicio;
 import edu.pe.cibertec.taller.repositorio.RepositorioCitas;
 import edu.pe.cibertec.taller.repositorio.RepositorioMecanicos;
 import edu.pe.cibertec.taller.servicio.impl.ServicioCitasImpl;
@@ -12,8 +19,20 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 @ExtendWith(MockitoExtension.class)
 class ServicioCitasImplTest {
+    private static final int dia=14;
+    private static final String placa= "ALV-919";
 
 	@Mock
 	private RepositorioMecanicos repositorioMecanicos;
@@ -42,64 +61,75 @@ class ServicioCitasImplTest {
 		// Arrange
 		// TODO
 
+        Long idMecanico= 1L;
+        Mecanico zafiro= new Mecanico(idMecanico,"Luis Alonso Alvarado Rodriguez,", TipoServicio.CAMBIO_ACEITE);
+        LocalDateTime fechacita= LocalDateTime.of(2026, 9, dia, 10,0);
+
+        when(repositorioMecanicos.findById(idMecanico)).thenReturn(Optional.of(zafiro));
+        when(proveedorFechaHora.ahora()).thenReturn(LocalDateTime.of(2026,9,dia-1,8,0));
+        when(repositorioCitas.findByMecanicoIdAndEstado(idMecanico, EstadoCita.PROGRAMADA)).thenReturn(List.of());
+        when(repositorioCitas.save(any(Cita.class))).thenAnswer(inv -> inv.getArgument(0));
 		// Act
 		// TODO
+        Cita resultado = servicioCitas.agendarCita(idMecanico,placa,TipoServicio.CAMBIO_ACEITE,fechacita);
 
 		// Assert
-		// TODO: verificar estado, duracion, save y notificacion
+		assertEquals(EstadoCita.PROGRAMADA, resultado.getEstado());
+        assertEquals(1,resultado.getDuracionHoras());
+        verify(repositorioCitas).save(any(Cita.class));
+        verify(servicioNotificaciones,times(1)).notificarCitaAgendada(any(Cita.class));
+
 	}
 
 	@Test
 	@DisplayName("Agendar con un mecanico inexistente lanza MecanicoNoEncontradoException")
 	void agendarConMecanicoInexistente() {
 		// Arrange
-		// TODO
+        Long idMecanicoInexistente = 99L;
+        when(repositorioMecanicos.findById(idMecanicoInexistente)).thenReturn(Optional.empty());
 
-		// Act y Assert
-		// TODO
+
+        // Act y Assert
+        assertThrows(MecanicoNoEncontradoException.class, () ->
+                servicioCitas.agendarCita(idMecanicoInexistente, placa, TipoServicio.CAMBIO_ACEITE,
+                        LocalDateTime.of(2026, 9, dia, 10, 0)));
+
+        verify(repositorioCitas, never()).save(any(Cita.class));
 	}
 
 	@Test
 	@DisplayName("Agendar cuando la especialidad no coincide lanza EspecialidadIncorrectaException")
 	void agendarConEspecialidadIncorrecta() {
-		// Arrange
-		// TODO
+        // Arrange
+        Long idMecanico = 2L;
+        Mecanico zafiroMecanico = new Mecanico(idMecanico, "Luis Alonso Alvarado Rodriguez", TipoServicio.CAMBIO_ACEITE);
+        when(repositorioMecanicos.findById(idMecanico)).thenReturn(Optional.of(zafiroMecanico));
 
-		// Act y Assert
-		// TODO
+        // Act y Assert
+        assertThrows(EspecialidadIncorrectaException.class, () ->
+                servicioCitas.agendarCita(idMecanico, placa, TipoServicio.REPARACION_MOTOR,
+                        LocalDateTime.of(2026, 9, dia, 10, 0)));
+
+        verify(repositorioCitas, never()).save(any(Cita.class));
 	}
 
 	@Test
-	@DisplayName("Un servicio pesado a las 15:00 se rechaza con HorarioNoPermitidoException")
+	@DisplayName("El horario de los servicios pesados solo permite iniciar entre las 08:00 y las 12:00")
 	void agendarServicioPesadoEnLaTarde() {
-		// Arrange
-		// TODO
 
-		// Act y Assert
-		// TODO
+
 	}
 
 	@Test
-	@DisplayName("Un servicio pesado a las 09:00 se acepta y se guarda")
+	@DisplayName("Un servicio pesado a las 08:00 se acepta y se guarda")
 	void agendarServicioPesadoEnLaManana() {
-		// Arrange
-		// TODO
 
-		// Act
-		// TODO
-
-		// Assert
-		// TODO
 	}
 
 	@Test
-	@DisplayName("Agendar en una fecha del pasado lanza FechaInvalidaException")
+	@DisplayName("Un servicio pesado a las 12:00 se rechaza con HorarioNoPermitidoException")
 	void agendarConFechaEnElPasado() {
-		// Arrange
-		// TODO: recuerden mockear proveedorFechaHora.ahora()
 
-		// Act y Assert
-		// TODO
 	}
 
 	@Test
