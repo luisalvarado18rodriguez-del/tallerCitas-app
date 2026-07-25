@@ -3,10 +3,7 @@ package edu.pe.cibertec.taller.servicio;
 import edu.pe.cibertec.taller.excepcion.EspecialidadIncorrectaException;
 import edu.pe.cibertec.taller.excepcion.HorarioNoPermitidoException;
 import edu.pe.cibertec.taller.excepcion.MecanicoNoEncontradoException;
-import edu.pe.cibertec.taller.modelo.Cita;
-import edu.pe.cibertec.taller.modelo.EstadoCita;
-import edu.pe.cibertec.taller.modelo.Mecanico;
-import edu.pe.cibertec.taller.modelo.TipoServicio;
+import edu.pe.cibertec.taller.modelo.*;
 import edu.pe.cibertec.taller.repositorio.RepositorioCitas;
 import edu.pe.cibertec.taller.repositorio.RepositorioMecanicos;
 import edu.pe.cibertec.taller.servicio.impl.ServicioCitasImpl;
@@ -24,6 +21,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import edu.pe.cibertec.taller.excepcion.CitaNoCancelableException;
+import edu.pe.cibertec.taller.modelo.ResultadoCancelacion;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -204,27 +203,37 @@ class ServicioCitasImplTest {
 	@Test
 	@DisplayName("Cancelar con 24 horas o mas de anticipacion no genera penalidad")
 	void cancelarConAnticipacionSuficiente() {
-		// Arrange
-		// TODO
+        // Arrange
+        Long idCita = 1L;
+        LocalDateTime fechaCita = LocalDateTime.of(2026, 9, dia, 10, 0);
+        Cita zafiroCita = new Cita(idCita, null, placa, TipoServicio.CAMBIO_ACEITE, fechaCita, 1, EstadoCita.PROGRAMADA);
+        when(repositorioCitas.findById(idCita)).thenReturn(Optional.of(zafiroCita));
+        when(proveedorFechaHora.ahora()).thenReturn(fechaCita.minusHours(24));
 
-		// Act
-		// TODO
+        // Act
+        ResultadoCancelacion resultado = servicioCitas.cancelarCita(idCita);
 
-		// Assert
-		// TODO: penalidad 0, estado CANCELADA, notificacion
-	}
+        // Assert
+        assertEquals(0.0, resultado.getMontoPenalidad());
+        assertEquals(EstadoCita.CANCELADA, zafiroCita.getEstado());
+        verify(servicioNotificaciones, times(1)).notificarCitaCancelada(any(Cita.class));
+    }
 
 	@Test
 	@DisplayName("Cancelar con menos de 24 horas aplica una penalidad de 50.00")
 	void cancelarConAvisoTardio() {
-		// Arrange
-		// TODO
+        // Arrange
+        Long idCita = 1L;
+        LocalDateTime fechaCita = LocalDateTime.of(2026, 9, dia, 10, 0);
+        Cita cita = new Cita(idCita, null, placa, TipoServicio.CAMBIO_ACEITE, fechaCita, 1, EstadoCita.PROGRAMADA);
+        when(repositorioCitas.findById(idCita)).thenReturn(Optional.of(cita));
+        when(proveedorFechaHora.ahora()).thenReturn(fechaCita.minusHours(2));
 
-		// Act
-		// TODO
+        // Act
+        ResultadoCancelacion resultado = servicioCitas.cancelarCita(idCita);
 
-		// Assert
-		// TODO
+        // Assert
+        assertEquals(50.0, resultado.getMontoPenalidad());
 	}
 
 	@Test
@@ -240,11 +249,15 @@ class ServicioCitasImplTest {
 	@Test
 	@DisplayName("Cancelar una cita que ya fue cancelada lanza CitaNoCancelableException")
 	void cancelarCitaYaCancelada() {
-		// Arrange
-		// TODO
+        // Arrange
+        Long idCita = 1L;
+        LocalDateTime fechaCita = LocalDateTime.of(2026, 9, dia, 10, 0);
+        Cita cita = new Cita(idCita, null, placa, TipoServicio.CAMBIO_ACEITE, fechaCita, 1, EstadoCita.ATENDIDA);
+        when(repositorioCitas.findById(idCita)).thenReturn(Optional.of(cita));
 
-		// Act y Assert
-		// TODO
+        // Act y Assert
+        assertThrows(CitaNoCancelableException.class, () -> servicioCitas.cancelarCita(idCita));
+        verify(repositorioCitas, never()).save(any(Cita.class));
 	}
 
 	@Test
